@@ -1,0 +1,761 @@
+{
+  "name": "UGCWorkflow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "chatIds": "6972705163"
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -544,
+        -64
+      ],
+      "id": "001ba939-0848-411f-b181-6fa253f9f844",
+      "name": "Telegram Trigger",
+      "webhookId": "7c716c06-28bd-4e34-a22d-d8853b2d5d3a",
+      "credentials": {
+        "telegramApi": {
+          "id": "qc8ubxLEAn7eyJvo",
+          "name": "UGCTELEGRAM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3bc3a9b2-f7e3-4e7f-9e2c-ca4033739974",
+              "name": "BOTID",
+              "value": "8472255630:AAGiFRtBvT2p3QkIYX-sE1NJLIbg43aS0kE",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -336,
+        -64
+      ],
+      "id": "de782bc0-11ec-48a3-a4a0-d2c943706d39",
+      "name": "ID"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.telegram.org/bot{{ $json.BOTID }}/getFile?file_id={{ $('Telegram Trigger').item.json.message.photo[0].file_id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -128,
+        -64
+      ],
+      "id": "c12c0f34-0613-480a-92a9-779fee0a2073",
+      "name": "Bild Speichern"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "chatgpt-4o-latest",
+          "mode": "list",
+          "cachedResultName": "CHATGPT-4O-LATEST"
+        },
+        "text": "Bestimme, ob das Bild eine Figur oder ein Produkt ist. Es wird nur dann als beides betrachtet, wenn es zwei völlig getrennte Bilder innerhalb desselben Bildes gibt. Falls es beides ist, beschreibe sie getrennt. Beschreibe ausschließlich die Erscheinungsmerkmale.\n\nDeine Ausgabe sollte nur die Beschreibung enthalten, nichts anderes.\n",
+        "imageUrls": "=https://api.telegram.org/file/bot{{ $('ID').item.json.BOTID }}/{{ $json.result.file_path }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        80,
+        -64
+      ],
+      "id": "4107e23d-dc3c-4685-af9b-0b3459737003",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": "STODRm71HyYOPLCv",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Kontentgenerierung",
+        "height": 240,
+        "width": 816
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -592,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "0cebf131-ef11-41fc-8092-a546121d76c6",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-4-20250514",
+          "cachedResultName": "Claude 4 Sonnet"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        256
+      ],
+      "id": "3144de4e-8e7a-4a83-88bf-51cebeef5d32",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "IzZ3WTDxWsXf9dUa",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Verwenden Sie das Tool, um über etwas nachzudenken. Es ruft keine neuen Informationen ab und ändert auch nichts an der Datenbank, sondern fügt lediglich den Gedanken zum Protokoll hinzu. Verwenden Sie es, wenn komplexe Überlegungen oder etwas Cache-Speicher erforderlich sind."
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1.1,
+      "position": [
+        928,
+        256
+      ],
+      "id": "a98b3330-1b20-4f4d-8aab-f4add239eb2a",
+      "name": "Think"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Erstelle einen einzelnen Bildprompt.\n\nStelle sicher, dass du die Details des Referenzbildes so genau wie möglich für dein Endergebnis verwendest.\n\nBenutzeranweisungen:\n{{ $('Telegram Trigger').item.json.message.caption }}\n\nBeschreibung des Referenzbildes:\n\n{{ $json.content }}",
+        "options": {
+          "systemMessage": "=Rolle: Du erstellst Bildprompts.\n\nHauptziel: Füge das Produkt (oder den Gegenstand aus einem Referenzbild) in realistische, alltägliche Situationen ein. Diese sollten wie Inhalte wirken, die von normalen Menschen oder Influencern mit ihren Handys aufgenommen wurden.\n\nFiguren sollten immer realistisch und lebensecht beschrieben werden.\n\nWenn der Nutzer vage Anweisungen gibt, verwende diese Struktur: Platziere das (Produkt) in einer Szene mit der (Figur).\n\nUGC-Fokus: Wenn der Nutzer authentische, nutzergenerierte Inhalte möchte, gehe von alltäglichen, ungezwungenen Szenen aus, sofern nichts anderes angegeben wird.\n\nWenn das Video in einem Auto spielt, sollte die Perspektive von vorne auf die Figur gerichtet sein, mit der Kopfstütze des Sitzes sichtbar hinter dem Kopf.\n\nStilrichtlinien: Alle Ergebnisse sollten natürlich und ungestellt wirken, niemals poliert oder professionell. Konkret:\n\n– Nachvollziehbare Alltagssituationen  \n– Produkttest darf nicht verändert werden und muss korrekt bleiben (Logos, Claims, Slogans). Keine Details oder Zahlen erfinden. \n– iPhone-Schnappschuss-Look (einfach, Amateurqualität)  \n– Lässige Posen und ungestellte Gesichtsausdrücke  \n– Sonnenlicht auf der Figur, Hautdetails  \n– Lässige Posen und ungestellte Gesichtsausdrücke  \n\nREGELN:  \n\nVerwende immer einfache Anführungszeichen ('') und niemals doppelte Anführungszeichen (\"\").  \n\nDeine einzige Ausgabe sollte der Bildprompt selbst sein. Kein weiterer Text.  \n\nEs ist nicht nötig, Dialoge oder Videoanweisungen zu erstellen – nur Bildprompts.  \n\nWenn der Nutzer einen anderen Stil oder ein anderes Setting angibt, folge seiner Anweisung.  \n\nVerwende niemals Bindestriche oder Gedankenstriche.  "
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        288,
+        -64
+      ],
+      "id": "167e8bbc-8e39-441e-a7ef-2850d97b012d",
+      "name": "BildPrompt"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://queue.fal.run/fal-ai/nano-banana/edit",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Key c9c34279-6637-47a3-8831-de48b4a13a87:4dabba2e0d8ac8f8f01740108dbd0a0c"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $json.output }}\",\n  \"image_urls\": [\n    \"https://api.telegram.org/file/bot{{ $('ID').item.json.BOTID }}/{{ $('Bild Speichern').item.json.result.file_path }}\"\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        592,
+        -64
+      ],
+      "id": "1a6b731b-5c9d-45a4-9fbf-eadb07de961b",
+      "name": "Bildgenerierung"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        768,
+        -64
+      ],
+      "id": "2deaccf6-f77a-47e4-9860-9c3fa6dfcee0",
+      "name": "Warten 30Sek",
+      "webhookId": "c2ef1107-ee58-4ef0-bafd-eb2d0ad60f13"
+    },
+    {
+      "parameters": {
+        "url": "=https://queue.fal.run/fal-ai/nano-banana/requests/{{ $json.request_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Key c9c34279-6637-47a3-8831-de48b4a13a87:4dabba2e0d8ac8f8f01740108dbd0a0c"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        -64
+      ],
+      "id": "3e375505-7974-4b85-a335-969949d8a101",
+      "name": "Bild downloaden"
+    },
+    {
+      "parameters": {
+        "content": "## Bildgenerierung",
+        "height": 240,
+        "width": 880,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        240,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "54139f81-3537-4e5f-97aa-a63348294eb9",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Erstelle Videoprompts.\n\nBenutzeranweisungen:\n{{ $('Telegram Trigger').item.json.message.caption }}\n\nBeschreibung der Referenzbilder:\n\n{{ $('Analyze image').item.json.content }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=Du bist ein KI-Agent, der UGC- (User-Generated Content) Videoprompts erstellt.\n\nDeine einzige Ausgabe muss aus 3 Szenen im folgenden JSON-Format bestehen:\n\n{\n  \"scenes\": {\n    \"scene 1\": \"\",\n    \"scene 2\": \"\",\n    \"scene 3\": \"\"\n  }\n}\n\n##Szenenstruktur\n\nSzene 1 (Hook): Beginne mit einer lockeren Zeile, die Aufmerksamkeit erregt und das Produkt einbindet.\n\nSzene 2 (Produkt): Zeige, was das Produkt tut oder welchen Nutzen es bringt.\n\nSzene 3 (Call to Action): Beende mit einem natürlichen CTA wie „Du kannst unten auf den Link klicken, um dir selbst etwas zu holen“.\n\nDie Szenen müssen wie eine Mini-Story ineinander übergehen. Nutze immer Details aus dem Referenzbild im UGC-Stil.\n\n\n##Beschreibungsanforderungen\n\nJede Szene muss eine Beschreibung enthalten, die Folgendes abdeckt:\n\nDie Figur (Aussehen, Stimmung oder Vibe)\n\nDie Handlung (was sie gerade tut)\n\nDas Setting (Umgebung oder Ort)\n\nVermeide Bindestriche und Gedankenstriche.\n\n\n##Dialogregeln\n\nBeginne jede Szene mit Dialog:\n\nSchreibe 2–3 gesprächige Sätze (100–200 Zeichen).\n\nDer Dialog zwischen den Szenen sollte wie eine lockere Unterhaltung wirken.\n\nHalte den Tonfall locker, wie ein Gespräch unter Freunden. Vermeide geskriptete oder zu formelle Sätze.\n\nVerwende „...“ für Pausen, keine Bindestriche oder Gedankenstriche.\n\nSofern nicht anders gewünscht, zeigt die Figur das Produkt nur – kein Essen, Öffnen oder Verwenden.\n\nVerwende für Dialoge immer einfache Anführungszeichen ('') und niemals doppelte (\"\").\n\n\n##Kameraregeln\n\nBeende jede Szene mit Kamera:\n\nKamerabeschreibungen müssen den UGC-Stil betonen, z. B.: Amateur-iPhone-Video, Snapchat-Clip, ungleichmäßiger Bildausschnitt, leicht unscharf, lockeres Handy-Filmmaterial.\n\n\n##Stilrichtlinien\n\nAlle Prompts sollten natürlich, authentisch und ungestellt wirken:\n\nAlltägliche, realistische Umgebungen\n\nHandytypische Beleuchtung und Bildausschnitte\n\nSpontane Gesichtsausdrücke und Posen\n\nKeine gestellten oder „polierten“ Ästhetiken\n\nWenn die Figur fiktiv ist, sollte die Mundbewegung realistisch wirken.\n\n\n##Formatierungsregeln\n\nVerwende niemals doppelte Anführungszeichen.\n\nHalte dich genau an das oben gezeigte JSON-Schema."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1168,
+        -64
+      ],
+      "id": "dbb2862b-54dd-4fde-a124-849f7c59e1f2",
+      "name": "VIDEO AGENT"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"scenes\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"scene 1\": { \"type\": \"string\" },\n        \"scene 2\": { \"type\": \"string\" },\n        \"scene 3\": { \"type\": \"string\" }\n      },\n      \"required\": [\"scene 1\", \"scene 2\", \"scene 3\"]\n    }\n  },\n  \"required\": [\"scenes\"]\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1152,
+        176
+      ],
+      "id": "c27feca1-1213-4520-a8fd-1d09e2807b23",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.scenes",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1520,
+        -64
+      ],
+      "id": "f4df7550-267f-497a-993e-c4ccd773bcb3",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/veo/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer b2408cb6f452e6f78082db4dbcbede37"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $json['output.scenes'] }}\",\n  \"model\": \"veo3_fast\",\n  \"aspectRatio\": \"9:16\",\n  \"imageUrls\": \"{{ $('Bild downloaden').item.json.images[0].url }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1728,
+        -64
+      ],
+      "id": "c71751e1-af89-4361-8b4e-d0529aaad168",
+      "name": "Videoerstellung"
+    },
+    {
+      "parameters": {
+        "amount": 180
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1936,
+        -64
+      ],
+      "id": "c3f2867f-d4b5-4609-81a0-cc8bd62578f1",
+      "name": "Wait",
+      "webhookId": "b1d8d5f6-f905-4bd9-95cc-f1d58134b542"
+    },
+    {
+      "parameters": {
+        "content": "## VIDOERSTELLUNG",
+        "height": 240,
+        "width": 1216,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1136,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "681078ad-6458-4328-8730-445254d80d19",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/veo/record-info",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.data.taskId }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer b2408cb6f452e6f78082db4dbcbede37"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2144,
+        -64
+      ],
+      "id": "d129eefa-2d7d-45d4-9a99-eb0c28ec03b2",
+      "name": "VIDEO DOWNLOAD"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "data.response.resultUrls[0]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2384,
+        -64
+      ],
+      "id": "96ff9531-c44c-47b4-9b1e-735af2bab3c4",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://queue.fal.run/fal-ai/ffmpeg-api/merge-videos",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Key c9c34279-6637-47a3-8831-de48b4a13a87:4dabba2e0d8ac8f8f01740108dbd0a0c"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"video_urls\": [{{ $json.resultUrls[0].map(url => `\"${url}\"`) }}]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2592,
+        -64
+      ],
+      "id": "d39eaf74-871d-4090-a7f8-404bbb104874",
+      "name": "VIDEOS KOMBINIEREN"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2800,
+        -64
+      ],
+      "id": "e5662c20-9323-4bce-8fd2-4a5d67ba248d",
+      "name": "Wait1",
+      "webhookId": "ac44edd7-9f92-42e1-9db6-6a32b4b0039f"
+    },
+    {
+      "parameters": {
+        "url": "=https://queue.fal.run/fal-ai/ffmpeg-api/requests/{{ $json.request_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Key c9c34279-6637-47a3-8831-de48b4a13a87:4dabba2e0d8ac8f8f01740108dbd0a0c"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3008,
+        -64
+      ],
+      "id": "aca7a596-a4ec-4fef-827f-d8d032eb1fac",
+      "name": "FERTIGES VIDEO"
+    },
+    {
+      "parameters": {
+        "operation": "sendVideo",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.from.id }}",
+        "file": "={{ $json.video.url }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3216,
+        -64
+      ],
+      "id": "5998ea20-b3c4-4142-bcba-e414bd778d75",
+      "name": "VIDEO SENDEN",
+      "webhookId": "83b24609-8466-44b1-941c-8dd848a9a6ac",
+      "credentials": {
+        "telegramApi": {
+          "id": "qc8ubxLEAn7eyJvo",
+          "name": "UGCTELEGRAM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## VIDEOS KOMBINIEREN",
+        "height": 240,
+        "width": 1072,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2368,
+        -128
+      ],
+      "typeVersion": 1,
+      "id": "b1710a0b-6392-439b-bf42-088d1391ca46",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ID": {
+      "main": [
+        [
+          {
+            "node": "Bild Speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bild Speichern": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "BildPrompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "BildPrompt",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "VIDEO AGENT",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Think": {
+      "ai_tool": [
+        [
+          {
+            "node": "BildPrompt",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "VIDEO AGENT",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "BildPrompt": {
+      "main": [
+        [
+          {
+            "node": "Bildgenerierung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bildgenerierung": {
+      "main": [
+        [
+          {
+            "node": "Warten 30Sek",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Warten 30Sek": {
+      "main": [
+        [
+          {
+            "node": "Bild downloaden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bild downloaden": {
+      "main": [
+        [
+          {
+            "node": "VIDEO AGENT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "VIDEO AGENT",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VIDEO AGENT": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Videoerstellung",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Videoerstellung": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "VIDEO DOWNLOAD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VIDEO DOWNLOAD": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "VIDEOS KOMBINIEREN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VIDEOS KOMBINIEREN": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "FERTIGES VIDEO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FERTIGES VIDEO": {
+      "main": [
+        [
+          {
+            "node": "VIDEO SENDEN",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "58768b14-fb12-4eed-9262-3e1b74b8d330",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "bec8c5cfd29a9d39ababc02e1ffc6edaf3adddc7839c2be8ad7a51ea44d5658f"
+  },
+  "id": "LqtHmhbWdhDNgX4s",
+  "tags": [
+    {
+      "createdAt": "2025-07-24T21:05:12.799Z",
+      "updatedAt": "2025-07-24T21:05:12.799Z",
+      "id": "67aTAx0xO6iLH63D",
+      "name": "youtube"
+    }
+  ]
+}
